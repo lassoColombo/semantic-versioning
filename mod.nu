@@ -171,8 +171,8 @@ def broadcast [op: closure]: any -> any {
 # Decode a semver string into a record, or a list of strings into a list of
 # records. Raises an error on input that does not conform to the spec.
 @search-terms semver decode parse version
-@example "core only" { '1.2.3' | semver decode } --result { major: 1, minor: 2, patch: 3, prerelease: [], build: [] }
-@example "prerelease and build" { '1.2.3-rc.1+exp.5114' | semver decode } --result { major: 1, minor: 2, patch: 3, prerelease: [rc 1], build: [exp 5114] }
+@example "core only" { '1.2.3' | decode } --result { major: 1, minor: 2, patch: 3, prerelease: [], build: [] }
+@example "prerelease and build" { '1.2.3-rc.1+exp.5114' | decode } --result { major: 1, minor: 2, patch: 3, prerelease: [rc 1], build: [exp 5114] }
 export def decode []: [string -> record, list<string> -> list<record>] {
   $in | broadcast { $in | decode-one }
 }
@@ -180,9 +180,9 @@ export def decode []: [string -> record, list<string> -> list<record>] {
 # True when the piped string is a valid semver per the spec BNF. Broadcasts
 # over a list of strings, returning one bool per element.
 @search-terms semver valid check
-@example "valid" { '1.2.3-rc.1' | semver is-valid } --result true
-@example "leading zero rejected" { '01.2.3' | semver is-valid } --result false
-@example "build allows leading zeros" { '1.2.3+01' | semver is-valid } --result true
+@example "valid" { '1.2.3-rc.1' | is-valid } --result true
+@example "leading zero rejected" { '01.2.3' | is-valid } --result false
+@example "build allows leading zeros" { '1.2.3+01' | is-valid } --result true
 export def is-valid []: [string -> bool, list<string> -> list<bool>] {
   $in | broadcast { $in =~ $SEMVER_REGEX }
 }
@@ -190,7 +190,7 @@ export def is-valid []: [string -> bool, list<string> -> list<bool>] {
 # Render a semver record back to its canonical string form, or a list
 # of records into a list of strings.
 @search-terms semver encode format render stringify
-@example "roundtrip" { '1.2.3-rc.1+exp.5114' | semver decode | semver encode } --result '1.2.3-rc.1+exp.5114'
+@example "roundtrip" { '1.2.3-rc.1+exp.5114' | decode | encode } --result '1.2.3-rc.1+exp.5114'
 export def encode []: [record -> string, list<record> -> list<string>] {
   $in | broadcast { $in | encode-one }
 }
@@ -198,9 +198,9 @@ export def encode []: [record -> string, list<record> -> list<string>] {
 # Compare the piped semver record against another per spec. Returns -1 when
 # the piped record sorts before `other`, 1 when after, 0 when equal.
 @search-terms semver compare cmp precedence ordering
-@example "patch ordering" { ('1.2.3' | semver decode) | semver compare ('1.2.4' | semver decode) } --result -1
-@example "prerelease ranks below release" { ('1.0.0-alpha' | semver decode) | semver compare ('1.0.0' | semver decode) } --result -1
-@example "build metadata ignored" { ('1.0.0+abc' | semver decode) | semver compare ('1.0.0+def' | semver decode) } --result 0
+@example "patch ordering" { ('1.2.3' | decode) | compare ('1.2.4' | decode) } --result -1
+@example "prerelease ranks below release" { ('1.0.0-alpha' | decode) | compare ('1.0.0' | decode) } --result -1
+@example "build metadata ignored" { ('1.0.0+abc' | decode) | compare ('1.0.0+def' | decode) } --result 0
 export def compare [
   other: record  # the semver record to compare the piped one against
 ]: record -> int {
@@ -218,7 +218,7 @@ export def compare [
 # Sort a list of semver records by precedence.
 @search-terms semver sort order rank
 @example "ascending" {
-  ['1.10.0' '1.2.0' '1.2.0-rc.1'] | each { semver decode } | semver sort | each { semver encode }
+  ['1.10.0' '1.2.0' '1.2.0-rc.1'] | each { decode } | sort | each { encode }
 } --result ['1.2.0-rc.1' '1.2.0' '1.10.0']
 export def sort [
   --reverse  # sort by descending precedence (highest first) instead of ascending
@@ -233,7 +233,7 @@ export def sort [
 # Increment the major number; reset minor and patch to 0 and clear
 # any pre-release and build metadata.
 @search-terms semver bump major increment
-@example "bump major" { '1.2.3-rc.1+build' | semver decode | semver bump major | semver encode } --result '2.0.0'
+@example "bump major" { '1.2.3-rc.1+build' | decode | bump major | encode } --result '2.0.0'
 export def "bump major" []: record -> record {
   let v = $in | check-record
   { major: ($v.major + 1), minor: 0, patch: 0, prerelease: [], build: [] }
@@ -242,7 +242,7 @@ export def "bump major" []: record -> record {
 # Increment the minor number; reset patch to 0 and clear any
 # pre-release and build metadata.
 @search-terms semver bump minor increment
-@example "bump minor" { '1.2.3-rc.1' | semver decode | semver bump minor | semver encode } --result '1.3.0'
+@example "bump minor" { '1.2.3-rc.1' | decode | bump minor | encode } --result '1.3.0'
 export def "bump minor" []: record -> record {
   let v = $in | check-record
   { major: $v.major, minor: ($v.minor + 1), patch: 0, prerelease: [], build: [] }
@@ -250,7 +250,7 @@ export def "bump minor" []: record -> record {
 
 # Increment the patch number; clear any pre-release and build metadata.
 @search-terms semver bump patch increment
-@example "bump patch" { '1.2.3' | semver decode | semver bump patch | semver encode } --result '1.2.4'
+@example "bump patch" { '1.2.3' | decode | bump patch | encode } --result '1.2.4'
 export def "bump patch" []: record -> record {
   let v = $in | check-record
   { major: $v.major, minor: $v.minor, patch: ($v.patch + 1), prerelease: [], build: [] }
